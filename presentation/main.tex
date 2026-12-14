@@ -1,0 +1,165 @@
+% Compile twice:  pdflatex main.tex  (theme files beamerthemeAGH.sty / beamercolorthemeAGH.sty are in this folder)
+\documentclass[aspectratio=1610, english]{beamer}
+\usepackage{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{generated/}}
+
+\definecolor{links}{HTML}{2A1B81}
+\hypersetup{colorlinks, linkcolor=, urlcolor=links}
+\usetheme{AGH}
+
+\title[Circle packing in a square]{Solving a selected packing problem\\with various methods in continuous space}
+\subtitle{Evolutionary Algorithms}
+\author[P.~Branewski, M.~Czosnyka, P.~Domagała]{Piotr Branewski \and Michał Czosnyka \and Przemysław Domagała}
+\institute[AGH]{AGH University of Krakow}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{The problem we chose}
+	\begin{columns}[T]
+		\column{0.55\textwidth}
+		\begin{itemize}
+			\item Place $N$ \textbf{identical circles} in a \textbf{square} so that they are as large as possible without overlapping.
+			\item Equivalent view: spread $N$ points in the square so that the closest two are as far apart as possible.
+			\item Every circle position is a pair of real numbers $\Rightarrow$ a truly \textbf{continuous} search space.
+			\item Optimal layouts are known from the literature \cite{specht,nurmela}, so we can say exactly how far from the optimum each method ends.
+		\end{itemize}
+		\column{0.42\textwidth}
+		\centering
+		\includegraphics[width=\linewidth, trim=0 0 434bp 0, clip]{packings_n10.pdf}\\
+		{\scriptsize $N=10$, found by our CMA-ES}
+	\end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{Why is it a good test for evolutionary algorithms?}
+	\begin{itemize}
+		\item \textbf{Many local optima:} lots of ``almost good'' layouts that are hard to escape from.
+		\item \textbf{Rugged objective:} the score depends only on the single closest pair, so small moves often change nothing.
+		\item \textbf{Many equivalent solutions:} swapping circles or rotating the square gives the same layout.
+		\item \textbf{Scalable difficulty:} 10 circles = 20 variables, 30 circles = 60 variables.
+	\end{itemize}
+	\vfill
+	\begin{block}{How we measure quality}
+		\textbf{Gap} = how much smaller our circles are than the best known ones (in \%). \quad 0\,\% = optimum.
+	\end{block}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{Compared methods}
+	All methods use the same encoding (list of circle centres, kept inside the square) and the same number of fitness evaluations.
+	\vfill
+	\begin{block}{CMA-ES \cite{hansen} --- main evolutionary method}
+		Samples a population around a mean and learns \emph{in which directions} it pays to move; restarts when stuck.
+	\end{block}
+	\begin{block}{Differential Evolution \cite{storn} --- second evolutionary method}
+		New candidates are built from differences between population members (DE/rand/1/bin).
+	\end{block}
+	\begin{block}{Simulated Annealing \cite{kirkpatrick} --- baseline}
+		One solution, moves one circle at a time, sometimes accepts worse moves early on.
+		Tells us whether a population is worth it at all.
+	\end{block}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{Experiment and what will be verified}
+	\begin{columns}[T]
+		\column{0.47\textwidth}
+		\begin{block}{Setup}
+			\begin{itemize}
+				\item 6 instances: $N = 5, 10, \dots, 30$ circles
+				\item budget: $2000 \cdot N$ evaluations per run
+				\item 30 independent runs per method and instance
+				\item result: gap to the best known layout
+			\end{itemize}
+		\end{block}
+		\column{0.5\textwidth}
+		\begin{block}{Hypotheses}
+			\begin{description}
+				\item[H1] CMA-ES finds better layouts than DE.
+				\item[H2] Evolutionary methods beat the simple SA baseline.
+			\end{description}
+		\end{block}
+		\begin{block}{Statistics}
+			\begin{itemize}
+				\item paired sign test across instances
+				\item Mann--Whitney test per instance
+			\end{itemize}
+		\end{block}
+	\end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{Implementation}
+	\begin{itemize}
+		\item Python: \texttt{numpy}, \texttt{scipy}, \texttt{cma}, \texttt{pandas}, \texttt{matplotlib}.
+		\item One common interface for all methods: \texttt{run(problem, budget, seed)} $\Rightarrow$ fair and easy to extend.
+		\item The problem object \textbf{counts evaluations}, so no method can use more than its budget.
+		\item Fully automated pipeline:
+		      \begin{center}
+		      	experiments (parallel) $\;\rightarrow\;$ CSV results $\;\rightarrow\;$ statistical tests $\;\rightarrow\;$ plots \& tables in these slides
+		      \end{center}
+		\item Fixed random seeds $\Rightarrow$ every result is reproducible.
+	\end{itemize}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{Preliminary results: median gap [\%]}
+	\begin{columns}[T]
+		\column{0.38\textwidth}
+		\centering
+		\input{generated/summary_table.tex}
+		\column{0.58\textwidth}
+		\begin{itemize}
+			\item \textbf{CMA-ES} clearly beats DE on every instance and finds the optimum for $N=5$.
+			\item \textbf{DE} gets stuck far from the optimum.
+			\item Surprise: the simple \textbf{SA baseline} is the best for $N \ge 10$ --- moving one circle at a time suits this problem well.
+		\end{itemize}
+	\end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{Best layouts found}
+	\centering
+	\includegraphics[width=0.92\linewidth]{packings_n10.pdf}\\
+	\includegraphics[width=0.92\linewidth]{packings_n20.pdf}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{Summary and next steps}
+	\begin{block}{Done}
+		\begin{itemize}
+			\item Problem chosen, three methods implemented, full experiment and statistics pipeline working.
+			\item First results: CMA-ES $>$ DE, but the SA baseline is surprisingly strong.
+		\end{itemize}
+	\end{block}
+	\begin{block}{Until the final presentation}
+		\begin{itemize}
+			\item Give every method the same small tuning budget.
+			\item Understand why SA wins; try a smoother fitness for the population methods.
+			\item Final runs and statistical analysis.
+		\end{itemize}
+	\end{block}
+\end{frame}
+
+%%%%%%%%%%%%%%%%
+\begin{frame}{References}
+	\scriptsize
+	\begin{thebibliography}{9}
+		\setbeamertemplate{bibliography item}[online]
+		\bibitem{specht}{E.~Specht \newblock Packomania: packings of equal circles in a square \newblock \url{http://hydra.nat.uni-magdeburg.de/packing/csq/csq.html}}
+		\setbeamertemplate{bibliography item}[article]
+		\bibitem{nurmela}{K.\,J.~Nurmela, P.\,R.\,J.~Östergård \newblock Packing up to 50 equal circles in a square \newblock Discrete \& Computational Geometry 18, 1997}
+		\bibitem{hansen}{N.~Hansen, A.~Ostermeier \newblock Completely derandomized self-adaptation in evolution strategies \newblock Evolutionary Computation 9(2), 2001}
+		\bibitem{storn}{R.~Storn, K.~Price \newblock Differential evolution --- a simple and efficient heuristic for global optimization \newblock J. Global Optimization 11, 1997}
+		\bibitem{kirkpatrick}{S.~Kirkpatrick, C.\,D.~Gelatt, M.\,P.~Vecchi \newblock Optimization by simulated annealing \newblock Science 220, 1983}
+	\end{thebibliography}
+\end{frame}
+\end{document}
